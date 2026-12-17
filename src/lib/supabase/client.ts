@@ -1,18 +1,38 @@
-import { createBrowserClient } from '@supabase/ssr'
-import type { SupabaseClient } from '@supabase/supabase-js'
 
-// Singleton instance — one client shared across the whole browser session.
-// Creating multiple clients causes auth-lock contention ("Lock was released
-// because another request stole it") and intermittent fetch failures.
-let browserClient: SupabaseClient | undefined
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-export function createClient() {
-  if (browserClient) return browserClient
+let browserClient: SupabaseClient | undefined;
 
+export function createClient(): SupabaseClient {
+  // Reuse the existing browser client
+  if (browserClient) {
+    return browserClient;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  // Validate environment variables before initializing Supabase
+  if (!supabaseUrl || !supabaseAnonKey) {
+    console.error(
+      "Supabase configuration missing. Check Cloudflare build variables:",
+      {
+        hasUrl: Boolean(supabaseUrl),
+        hasAnonKey: Boolean(supabaseAnonKey),
+      }
+    );
+
+    throw new Error(
+      "Supabase URL or Anon Key is missing. Configure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in Cloudflare."
+    );
+  }
+
+  // Create the Supabase browser client
   browserClient = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
+    supabaseUrl,
+    supabaseAnonKey
+  );
 
-  return browserClient
+  return browserClient;
 }
